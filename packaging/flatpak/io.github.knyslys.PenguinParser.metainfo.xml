@@ -29,6 +29,11 @@
   <url type="bugtracker">https://github.com/knyslys/penguin-parser/issues</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.1" date="2026-12-29">
+      <description>
+        <p>Fixed Flatpak screen capture fallback by invoking host KDE Spectacle via flatpak-spawn and automatically falling back to the PipeWire ScreenCast portal when Spectacle is unavailable.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-29">
       <description>
         <p>Initial release of Penguin Parser with Wayland LayerShellQt overlays, Tesseract OCR, streaming LLM translations, Auto-Watch mode, per-game profiles &amp; glossaries, and dedicated Settings &amp; Shortcuts windows.</p>
