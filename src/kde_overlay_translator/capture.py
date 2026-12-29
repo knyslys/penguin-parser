@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 import shutil
@@ -234,6 +235,56 @@ class PipeWireFrameGrabber:
         self._frame_ready.clear()
 
 
+def _is_flatpak() -> bool:
+    """Return True when running inside a Flatpak sandbox."""
+    return os.path.isfile("/.flatpak-info")
+
+
+def _capture_via_host_spectacle(timeout_sec: int = 10) -> Image.Image:
+    """Capture the full desktop via host KDE Spectacle from inside a Flatpak sandbox."""
+    flatpak_spawn = shutil.which("flatpak-spawn")
+    if not flatpak_spawn:
+        raise CaptureError(
+            "Running in Flatpak without `flatpak-spawn` access to KDE Spectacle. "
+            "Click 'Connect Capture' to use PipeWire ScreenCast instead."
+        )
+
+    script = (
+        "if ! command -v spectacle >/dev/null 2>&1; then exit 127; fi; "
+        "dir=$(mktemp -d /tmp/kot_spec_XXXXXX) || exit 1; "
+        "trap 'rm -rf \"$dir\"' EXIT; "
+        "out=\"$dir/capture.png\"; "
+        "spectacle -f -b -n -o \"$out\" >&2 && [ -s \"$out\" ] && cat \"$out\""
+    )
+    cmd = [flatpak_spawn, "--host", "sh", "-c", script]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout_sec, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise CaptureError(f"Spectacle capture timed out after {timeout_sec}s.") from exc
+    except OSError as exc:
+        raise CaptureError(f"Failed to launch host Spectacle via flatpak-spawn: {exc}") from exc
+
+    err = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
+    if proc.returncode == 127:
+        raise CaptureError(
+            "KDE Spectacle binary not found on host system. "
+            "Click 'Connect Capture' to use PipeWire ScreenCast instead."
+        )
+    if proc.returncode != 0 or not proc.stdout:
+        raise CaptureError(
+            f"Host Spectacle failed (code {proc.returncode}). "
+            f"For reliable silent Wayland capture, click 'Connect Capture' to use PipeWire ScreenCast instead.\n{err[:300]}"
+        )
+
+    try:
+        with Image.open(io.BytesIO(proc.stdout)) as img:
+            return img.convert("RGB")
+    except Exception as exc:
+        raise CaptureError(
+            f"Failed to decode screenshot from host Spectacle: {exc}\n{err[:300]}"
+        ) from exc
+
+
 def capture_via_spectacle(
     zone: CaptureZone,
     *,
@@ -243,7 +294,13 @@ def capture_via_spectacle(
     """Capture the screen using KDE's built-in Spectacle CLI and crop the selected zone."""
     spectacle = shutil.which("spectacle")
     if not spectacle:
-        raise CaptureError("KDE Spectacle binary not found in PATH.")
+        if _is_flatpak():
+            full_img = _capture_via_host_spectacle(timeout_sec=timeout_sec)
+            return crop_zone_from_image(full_img, zone, full_desktop=full_desktop)
+        raise CaptureError(
+            "KDE Spectacle binary not found in PATH. "
+            "Click 'Connect Capture' to use PipeWire ScreenCast instead."
+        )
 
     with tempfile.NamedTemporaryFile(prefix="kot_spec_", suffix=".png", delete=True) as tmp:
         # -f: entire desktop, -b: background (no GUI), -n: no notification, -o: output file

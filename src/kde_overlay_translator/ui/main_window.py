@@ -677,9 +677,10 @@ class MainWindow(QMainWindow):
             self._cfg.screencast_restore_token = restore_token
             save_config(self._cfg)
         self._refresh_status_indicators()
-        self._log_output.setPlainText(
-            f"PipeWire ScreenCast connected ({width}×{height}). Ready for instant zone capture!"
-        )
+        if not self._busy_translating:
+            self._log_output.setPlainText(
+                f"PipeWire ScreenCast connected ({width}×{height}). Ready for instant zone capture!"
+            )
 
     def _on_screencast_failed(self, err: str) -> None:
         log.warning("ScreenCast connection failed: %s", err)
@@ -793,16 +794,38 @@ class MainWindow(QMainWindow):
                 self._tray.setToolTip(APP_NAME)
             self._lbl_save_status.setText("Auto-Watch OFF.")
 
-    def _capture_zone_crop(self, cfg: AppConfig, desktop_bounds: DesktopBounds):
+    def _grab_pipewire_crop(self, zone: CaptureZone, desktop_bounds: DesktopBounds):
+        full_frame = self._grabber.grab_frame(timeout_sec=3.0)
+        fw, _ = full_frame.size
+        if desktop_bounds.width > zone.screen_width * 1.15 and fw > zone.screen_width * 1.15:
+            return crop_zone_from_image(full_frame, zone, full_desktop=desktop_bounds)
+        return crop_zone_from_image(full_frame, zone, full_desktop=None)
+
+    def _capture_zone_crop(
+        self,
+        cfg: AppConfig,
+        desktop_bounds: DesktopBounds,
+        *,
+        allow_screencast_connect: bool = False,
+    ):
         zone = cfg.zone
         assert zone is not None
         if cfg.capture_backend == "pipewire" and self._grabber.is_running:
-            full_frame = self._grabber.grab_frame(timeout_sec=3.0)
-            fw, _ = full_frame.size
-            if desktop_bounds.width > zone.screen_width * 1.15 and fw > zone.screen_width * 1.15:
-                return crop_zone_from_image(full_frame, zone, full_desktop=desktop_bounds)
-            return crop_zone_from_image(full_frame, zone, full_desktop=None)
-        return capture_via_spectacle(zone, full_desktop=desktop_bounds)
+            return self._grab_pipewire_crop(zone, desktop_bounds)
+        try:
+            return capture_via_spectacle(zone, full_desktop=desktop_bounds)
+        except CaptureError as spec_err:
+            if cfg.capture_backend != "pipewire" or not allow_screencast_connect:
+                raise
+            log.info(
+                "Spectacle fallback unavailable (%s); connecting PipeWire ScreenCast portal.",
+                spec_err,
+            )
+            self._signals.pipeline_status.emit("Requesting screen capture permission…")
+            info = self._portals.start_screencast(restore_token=cfg.screencast_restore_token)
+            self._grabber.start(info.pw_fd, info.node_id)
+            self._signals.screencast_connected.emit(info.restore_token, info.width, info.height)
+            return self._grab_pipewire_crop(zone, desktop_bounds)
 
     def _on_watch_tick(self) -> None:
         if not self._watch_enabled or self._busy_translating or self._watch_polling or self._selector is not None:
@@ -917,7 +940,9 @@ class MainWindow(QMainWindow):
 
         def worker() -> None:
             try:
-                crop_img = self._capture_zone_crop(cfg_snap, desktop_bounds)
+                crop_img = self._capture_zone_crop(
+                    cfg_snap, desktop_bounds, allow_screencast_connect=True
+                )
                 ocr_text = run_ocr(
                     crop_img,
                     lang=cfg_snap.ocr_lang,
