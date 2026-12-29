@@ -53,7 +53,9 @@ modules:
   # 2. Leptonica (dependency of Tesseract OCR)
   - name: leptonica
     buildsystem: cmake-ninja
+    builddir: true
     config-opts:
+      - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
       - -DCMAKE_BUILD_TYPE=Release
       - -DBUILD_PROG=OFF
       - -DSW_BUILD=OFF
@@ -66,7 +68,9 @@ modules:
   # 3. Tesseract OCR
   - name: tesseract
     buildsystem: cmake-ninja
+    builddir: true
     config-opts:
+      - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
       - -DCMAKE_BUILD_TYPE=Release
       - -DBUILD_TRAINING_TOOLS=OFF
       - -DSW_BUILD=OFF
