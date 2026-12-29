@@ -1,0 +1,130 @@
+app-id: io.github.knyslys.PenguinParser
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+base: io.qt.PySide.BaseApp
+base-version: '6.10'
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.node22
+command: penguin-parser
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=xdg-run/pipewire-0:ro
+  - --talk-name=org.kde.kglobalaccel
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Flatpak
+  - --env=TESSDATA_PREFIX=/app/share/tessdata
+  - --env=PATH=/app/bin:/app/node/bin:/usr/bin
+
+build-options:
+  env:
+    BASEAPP_REMOVE_WEBENGINE: '1'
+    BASEAPP_DISABLE_NUMPY: '1'
+
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+
+modules:
+  # 1. Wayland LayerShellQt (compiled against org.kde.Sdk 6.10 if not already in runtime)
+  - name: layer-shell-qt
+    buildsystem: simple
+    build-commands:
+      - |
+        if ldconfig -p | grep -q libLayerShellQtInterface; then
+          echo "libLayerShellQtInterface already present in runtime"
+        else
+          cmake -B build -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/app \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=OFF
+          cmake --build build
+          cmake --install build
+        fi
+    sources:
+      - type: git
+        url: https://invent.kde.org/plasma/layer-shell-qt.git
+        branch: master
+
+  # 2. Leptonica (dependency of Tesseract OCR)
+  - name: leptonica
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_PROG=OFF
+      - -DSW_BUILD=OFF
+      - -DBUILD_SHARED_LIBS=ON
+    sources:
+      - type: git
+        url: https://github.com/DanBloomberg/leptonica.git
+        tag: 1.85.0
+
+  # 3. Tesseract OCR
+  - name: tesseract
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_TRAINING_TOOLS=OFF
+      - -DSW_BUILD=OFF
+      - -DENABLE_LTO=OFF
+      - -DBUILD_SHARED_LIBS=ON
+    sources:
+      - type: git
+        url: https://github.com/tesseract-ocr/tesseract.git
+        tag: 5.5.0
+
+  # 4. Tesseract OCR language packs (tessdata_fast for common game languages)
+  - name: tessdata-fast
+    buildsystem: simple
+    build-options:
+      build-args:
+        - --share=network
+    build-commands:
+      - mkdir -p /app/share/tessdata
+      - |
+        for lang in eng jpn jpn_vert chi_sim chi_tra kor rus deu fra spa lit; do
+          echo "Downloading ${lang}.traineddata..."
+          curl -fsSL "https://github.com/tesseract-ocr/tessdata_fast/raw/main/${lang}.traineddata" \
+            -o "/app/share/tessdata/${lang}.traineddata"
+        done
+
+  # 5. Bundled Node.js + OpenAI Codex CLI for zero-setup ChatGPT Subscription browser sign-in
+  - name: openai-codex-helper
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/node22/bin
+      build-args:
+        - --share=network
+    build-commands:
+      - mkdir -p /app/node/bin /app/lib/codex
+      - cp -a /usr/lib/sdk/node22/bin/node /app/node/bin/node
+      - npm install --no-audit --no-fund --prefix /app/lib/codex @openai/codex
+      - ln -sf /app/lib/codex/node_modules/.bin/codex /app/bin/codex
+
+  # 6. Python runtime dependencies (Pillow, dbus-next, httpx; PyGObject if not in runtime)
+  - name: python-deps
+    buildsystem: simple
+    build-options:
+      build-args:
+        - --share=network
+    build-commands:
+      - pip3 install --no-build-isolation --prefix=/app pillow dbus-next httpx
+      - python3 -c "import gi" 2>/dev/null || pip3 install --no-build-isolation --prefix=/app PyGObject
+
+  # 7. Penguin Parser application, desktop entry, AppStream metadata, and icons
+  - name: penguin-parser
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-deps --no-build-isolation --prefix=/app .
+      - install -Dm644 packaging/flatpak/io.github.knyslys.PenguinParser.desktop /app/share/applications/io.github.knyslys.PenguinParser.desktop
+      - install -Dm644 packaging/flatpak/io.github.knyslys.PenguinParser.metainfo.xml /app/share/metainfo/io.github.knyslys.PenguinParser.metainfo.xml
+      - install -Dm644 src/kde_overlay_translator/assets/icons/48x48/io.github.knyslys.PenguinParser.png /app/share/icons/hicolor/48x48/apps/io.github.knyslys.PenguinParser.png
+      - install -Dm644 src/kde_overlay_translator/assets/icons/128x128/io.github.knyslys.PenguinParser.png /app/share/icons/hicolor/128x128/apps/io.github.knyslys.PenguinParser.png
+      - install -Dm644 src/kde_overlay_translator/assets/icons/256x256/io.github.knyslys.PenguinParser.png /app/share/icons/hicolor/256x256/apps/io.github.knyslys.PenguinParser.png
+    sources:
+      - type: dir
+        path: ../..

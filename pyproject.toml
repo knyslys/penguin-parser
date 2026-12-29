@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "penguin-parser"
+version = "0.1.0"
+description = "Penguin Parser — Wayland/KDE Plasma 6 overlay game translator using Tesseract OCR and Antigravity/ChatGPT LLMs"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6",
+    "Pillow",
+    "dbus-next",
+    "httpx",
+]
+
+[project.scripts]
+penguin-parser = "kde_overlay_translator.__main__:main"
+penguin-ctl = "kde_overlay_translator.ipc:cli_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+kde_overlay_translator = ["assets/icons/*/*.png"]

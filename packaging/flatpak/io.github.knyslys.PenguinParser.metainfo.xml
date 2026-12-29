@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.knyslys.PenguinParser</id>
+  <name>Penguin Parser</name>
+  <summary>Wayland / KDE Plasma 6 overlay game translator with Tesseract OCR and LLMs</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.knyslys">
+    <name>Vakaris (knyslys)</name>
+  </developer>
+  <description>
+    <p>
+      Penguin Parser is a native Linux / Wayland / KDE Plasma 6 overlay translator designed for games.
+      Designate any text area on screen with a screenshot-like zone picker, extract text via Tesseract OCR
+      with game-font preprocessing, and stream natural translations into a non-focusing Wayland overlay.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Native Wayland LayerShellQt overlay with auto-fit sizing, smooth scrolling, and optional click-through mode</li>
+      <li>Instant PipeWire ScreenCast capture with HiDPI scaling support</li>
+      <li>Auto-Watch mode that detects settled dialogue changes automatically</li>
+      <li>Per-game profiles with saved reading zones, OCR presets, context hints, and custom glossaries</li>
+      <li>Dedicated Global Shortcuts window backed directly by KDE Plasma KGlobalAccel</li>
+      <li>Multiple LLM providers: Antigravity (subscription browser login), ChatGPT (subscription browser login), and ChatGPT (OpenAI API)</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.knyslys.PenguinParser.desktop</launchable>
+  <url type="homepage">https://github.com/knyslys/penguin-parser</url>
+  <url type="bugtracker">https://github.com/knyslys/penguin-parser/issues</url>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.0" date="2026-12-29">
+      <description>
+        <p>Initial release of Penguin Parser with Wayland LayerShellQt overlays, Tesseract OCR, streaming LLM translations, Auto-Watch mode, per-game profiles &amp; glossaries, and dedicated Settings &amp; Shortcuts windows.</p>
+      </description>
+    </release>
+  </releases>
+</component>

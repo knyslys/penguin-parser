@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Penguin Parser
+GenericName=Overlay Game Translator
+Comment=Wayland KDE Plasma 6 game overlay translator with Tesseract OCR and Antigravity/ChatGPT LLMs
+Exec=/home/vakaris/Desktop/KdeOverlayTranslator/run.sh
+Icon=/home/vakaris/Desktop/KdeOverlayTranslator/src/kde_overlay_translator/assets/icons/256x256/io.github.knyslys.PenguinParser.png
+Terminal=false
+Categories=Utility;Game;Translation;
+StartupWMClass=io.github.knyslys.PenguinParser
