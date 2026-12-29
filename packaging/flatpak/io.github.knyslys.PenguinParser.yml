@@ -35,7 +35,7 @@ modules:
     buildsystem: simple
     build-commands:
       - |
-        if ldconfig -p | grep -q libLayerShellQtInterface; then
+        if find /usr/lib /usr/lib64 -maxdepth 3 -name 'libLayerShellQtInterface.so*' 2>/dev/null | grep -q .; then
           echo "libLayerShellQtInterface already present in runtime"
         else
           cmake -B build -G Ninja \
@@ -48,7 +48,7 @@ modules:
     sources:
       - type: git
         url: https://invent.kde.org/plasma/layer-shell-qt.git
-        branch: master
+        tag: v6.6.0
 
   # 2. Leptonica (dependency of Tesseract OCR)
   - name: leptonica
@@ -71,6 +71,8 @@ modules:
       - -DBUILD_TRAINING_TOOLS=OFF
       - -DSW_BUILD=OFF
       - -DENABLE_LTO=OFF
+      - -DDISABLE_CURL=ON
+      - -DDISABLE_ARCHIVE=ON
       - -DBUILD_SHARED_LIBS=ON
     sources:
       - type: git
@@ -102,6 +104,7 @@ modules:
     build-commands:
       - mkdir -p /app/node/bin /app/lib/codex
       - cp -a /usr/lib/sdk/node22/bin/node /app/node/bin/node
+      - cp -a /usr/lib/sdk/node22/lib/*.so* /app/lib/ 2>/dev/null || true
       - npm install --no-audit --no-fund --prefix /app/lib/codex @openai/codex
       - ln -sf /app/lib/codex/node_modules/.bin/codex /app/bin/codex
 
@@ -112,8 +115,8 @@ modules:
       build-args:
         - --share=network
     build-commands:
-      - pip3 install --no-build-isolation --prefix=/app pillow dbus-next httpx
-      - python3 -c "import gi" 2>/dev/null || pip3 install --no-build-isolation --prefix=/app PyGObject
+      - pip3 install --prefix=/app setuptools wheel pillow dbus-next httpx
+      - python3 -c "import gi" 2>/dev/null || pip3 install --prefix=/app PyGObject
 
   # 7. Penguin Parser application, desktop entry, AppStream metadata, and icons
   - name: penguin-parser

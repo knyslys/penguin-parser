@@ -21,7 +21,7 @@ flatpak install --user -y flathub \
   org.kde.Platform//6.10 \
   org.kde.Sdk//6.10 \
   io.qt.PySide.BaseApp//6.10 \
-  org.freedesktop.Sdk.Extension.node22//24.08 || true
+  org.freedesktop.Sdk.Extension.node22//25.08 || true
 
 echo "==> Building Flatpak from ${MANIFEST}..."
 flatpak-builder --force-clean --user --repo="${REPO_DIR}" "${BUILD_DIR}" "${MANIFEST}"
